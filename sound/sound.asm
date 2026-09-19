@@ -109,7 +109,7 @@ Snd_Bank09:
 	ALIGN	0A280h, 0
 
 ; loc_F2280
-	include	"INDEX/unk_index.asm"
+	include	"INDEX/bgm_b.asm"
 
 	ALIGN	0E000h, 0FFh
 
@@ -131,7 +131,7 @@ zCubeDriver_End:
 	obj	8000h
 Snd_Bank0A:
 	include	"INDEX/fm_voice.asm"
-	include	"INDEX/bgm.asm"
+	include	"INDEX/bgm_a.asm"
 	dcb	8000h-($-Snd_Bank0A),0FFh
 
 	objend

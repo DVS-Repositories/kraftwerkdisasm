@@ -1,4 +1,4 @@
-Unk_Index:
+BGM_Index_B:
 	DW	Unk_BGM
 	DW	Unk_BGM
 	DW	Unk_BGM

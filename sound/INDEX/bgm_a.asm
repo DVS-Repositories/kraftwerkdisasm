@@ -1,4 +1,4 @@
-BGM_Index:	; loc_937C
+BGM_Index_A:	; loc_937C
 	dw BGM_01	; $93BC - 01 -	Title Screen (Unused in final)
 	dw BGM_02	; $99A4 - 02 -	Configuration
 	dw BGM_03	; $9CBC - 03 -	Unused (Stage 13 Cutscene)

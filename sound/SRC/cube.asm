@@ -2,72 +2,74 @@
 ; CUBE Sound Driver
 ; ---------------------------------------------------------------------------
 
+	include	"INCLUDE/Constants.asm"
+
 ; =============== S U B R O U T I N E =======================================
 
 zEntry:
 		di
-		ld	sp, 1FF0h
+		ld	sp, zRAM_StackStart
 		xor	a
-		ld	(1FFEh), a
+		ld	(zRAM_Byte_1FFE), a
 		dec	a
 		ld	(zByte_14DE), a
 		ld	a, 0Fh
-		ld	(1FFDh), a
+		ld	(zRAM_MusicLv), a
 		ld	a, 0FFh
-		ld	(1FF9h), a
+		ld	(zRAM_YMTimerVal), a
 		ld	a, 0Fh
-		ld	(1FFCh), a
+		ld	(zRAM_FadeInParam), a
 		ld	a, 20h
-		call	zSub_1DC
-		call	zSub_143
+		call	zProcessNewCmd
+		call	zLoadBank
 ; End of function zEntry
 
-zLoc_23:
-		ld	a, (4000h)
+zMain_Loop:
+		ld	a, (zYM1_Reg)
 		and	2
-		jr	z, zLoc_30
-		call	zSub_436
+		jr	z, zDAC_Loop
+		call	zUpdateSound
 		jp	zLoc_34
 ; ---------------------------------------------------------------------------
 
-zLoc_30:
+zDAC_Loop:
 		ld	b, 5
 
 zLoc_32:
 		djnz	$
 
 zLoc_34:
-		ld	a, (1FFFh)
+		ld	a, (zRAM_NewOp)
 		or	a
-		call	nz, zSub_1DC
-		ld	a, (1FF8h)
+		call	nz, zProcessNewCmd
+		ld	a, (zRAM_LoadSample)
 		or	a
-		call	nz, zSub_1AA
+		call	nz, zLoadDACSound
 		ld	a, d
 		or	e
-		jr	z, zLoc_23
+		jr	z, zMain_Loop
 		ld	b, 2Ah
 		ld	c, (hl)
 		inc	hl
 
 zLoc_4A:
-		ld	a, (4000h)
+		ld	a, (zYM1_Reg)
 		and	80h
 		jr	nz, zLoc_4A
 		ld	a, b
-		ld	(4000h), a
+		ld	(zYM1_Reg), a
 		ld	a, c
-		ld	(4001h), a
+		ld	(zYM1_Data), a
 		dec	de
-		jp	zLoc_23
+		jp	zMain_Loop
 ; ---------------------------------------------------------------------------
 
-zLoc_5D:
+zMuteSound:
 		push	hl
 		push	de
 		xor	a
-		ld	(zByte_14D6), a
-		ld	(zByte_14D5), a
+		ld	(zRAM_SFXType2Flag), a
+		ld	(zRAM_CallYM2), a
 		ld	bc, 407Fh
 		ld	d, 4
 
@@ -82,9 +84,7 @@ zLoc_6B:
 		dec	d
 		jr	nz, zLoc_6B
 		ld	a, 1
-		ld	(zByte_14D5), a
-
-zLoc_80:
+		ld	(zRAM_CallYM2), a
 		ld	bc, 407Fh
 		ld	d, 4
 
@@ -98,7 +98,7 @@ zLoc_85:
 		inc	b
 		dec	d
 		jr	nz, zLoc_85
-		ld	hl, 7F11h
+		ld	hl, zPSG_Port
 		ld	a, 9Fh
 		ld	(hl), a
 		ld	a, 0BFh
@@ -109,101 +109,104 @@ zLoc_85:
 		ld	(hl), a
 
 zLoc_A4:
-		ld	a, (1FFFh)
+		ld	a, (zRAM_NewOp)
 		or	a
 		jr	z, zLoc_A4
 		cp	0FFh
-		jr	nz, zLoc_B2
+		jr	nz, zUpdate_YMInst
 		xor	a
-		ld	(1FFFh), a
+		ld	(zRAM_NewOp), a
 
-zLoc_B2:
-		call	zSub_BB
+zUpdate_YMInst:
+		call	zYM_UpdateInstLv
 		pop	de
 		pop	hl
 		pop	af
-		jp	zLoc_23
-; END OF FUNCTION CHUNK FOR zSub_1DC
+		jp	zMain_Loop
+; END OF FUNCTION CHUNK FOR zProcessNewCmd
 
 ; =============== S U B R O U T I N E =======================================
 
 
-zSub_BB:
-		ld	iy, zByte_14D2
+zYM_UpdateInstLv:
+		ld	iy, zRAM_CurYMCh
 		xor	a
-		ld	(zByte_14D5), a
+		ld	(zRAM_CallYM2), a
 		ld	(iy+0), a
-		ld	ix, zByte_1330
+		ld	ix, zYMData_Ch1
 		ld	a, (ix+4)
-		call	zSub_A14
-		inc	(iy+0)
-		ld	ix, zByte_1350
-		ld	a, (ix+4)
-		call	zSub_A14
-		inc	(iy+0)
-		ld	ix, zByte_1370
-		ld	a, (ix+4)
-		call	zSub_A14
-		xor	a
-		ld	(iy+0), a
-		ld	a, 1
-		ld	(zByte_14D5), a
-		ld	ix, zByte_1390
-		ld	a, (ix+4)
-		call	zSub_AC1
+		call	zYM1_LoadInst
 
-zLoc_FD:
 		inc	(iy+0)
-		ld	ix, zByte_13B0
+		ld	ix, zYMData_Ch2
 		ld	a, (ix+4)
-		call	zSub_AC1
+		call	zYM1_LoadInst
+
+		inc	(iy+0)
+		ld	ix, zYMData_Ch3
+		ld	a, (ix+4)
+		call	zYM1_LoadInst
+
 		xor	a
 		ld	(iy+0), a
 		ld	a, 1
-		ld	(zByte_14D6), a
-		ld	ix, zByte_1470
-		ld	a, (ix+3)
-		or	a
-		jr	nz, zLoc_123
+		ld	(zRAM_CallYM2), a
+		ld	ix, zYMData_Ch4
 		ld	a, (ix+4)
-		call	zSub_AC1
+		call	zYM2_LoadInst
 
-zLoc_123:
 		inc	(iy+0)
-		ld	ix, zByte_1490
+		ld	ix, zYMData_Ch5
+		ld	a, (ix+4)
+		call	zYM2_LoadInst
+
+		xor	a
+		ld	(iy+0), a
+		ld	a, 1
+		ld	(zRAM_SFXType2Flag), a
+		ld	ix, zYMData_SFX2Ch1
 		ld	a, (ix+3)
 		or	a
-		jr	nz, zRet_136
+		jr	nz, .Inactive
 		ld	a, (ix+4)
-		call	zSub_AC1
+		call	zYM2_LoadInst
 
-zRet_136:
+.Inactive:
+		inc	(iy+0)
+		ld	ix, zYMData_SFX2Ch2
+		ld	a, (ix+3)
+		or	a
+		jr	nz, .Done
+		ld	a, (ix+4)
+		call	zYM2_LoadInst
+
+.Done:
 		ret
-; End of function zSub_BB
+; End of function zYM_UpdateInstLv
 
 ; ---------------------------------------------------------------------------
-; START OF FUNCTION CHUNK FOR zSub_1DC
+; START OF FUNCTION CHUNK FOR zProcessNewCmd
 
-zLoc_137:
+zUpdateYMLv:
 		push	hl
 		push	de
-		ld	hl, 1FFDh
+		ld	hl, zRAM_MusicLv
 		ld	a, (hl)
 		and	0Fh
 		ld	(hl), a
-		jp	zLoc_B2
-; END OF FUNCTION CHUNK FOR zSub_1DC
+		jp	zUpdate_YMInst
+; END OF FUNCTION CHUNK FOR zProcessNewCmd
 
 ; =============== S U B R O U T I N E =======================================
 
 
-zSub_143:
+zLoadBank:
 		ld	bc, 100h
 		push	hl
 		push	de
-		ld	hl, zByte_14DC
+		ld	hl, zRAM_SoundBank
 		ld	d, (hl)
-		ld	hl, 6000h
+		ld	hl, zBank_Reg
 		xor	a
 		rr	d
 		rla
@@ -234,12 +237,12 @@ zSub_143:
 ; =============== S U B R O U T I N E =======================================
 
 
-zSub_16B:
+zLoadBGMBank:
 		push	bc
 		push	hl
 		ld	bc, 100h
-		ld	hl, 6000h
-		ld	a, (zByte_14DD)
+		ld	hl, zBank_Reg
+		ld	a, (zRAM_MusicBank)
 		ld	(hl), a
 		ld	(hl), b
 		ld	(hl), b
@@ -262,7 +265,7 @@ zSub_182:
 		push	bc
 		push	hl
 		ld	bc, 100h
-		ld	hl, 6000h
+		ld	hl, zBank_Reg
 		ld	(hl), b
 		ld	(hl), b
 		ld	(hl), b
@@ -285,7 +288,7 @@ zSub_196:
 		push	bc
 		push	hl
 		ld	bc, 100h
-		ld	hl, 6000h
+		ld	hl, zBank_Reg
 		ld	(hl), c
 		ld	(hl), b
 		ld	(hl), b
@@ -304,7 +307,7 @@ zSub_196:
 ; =============== S U B R O U T I N E =======================================
 
 
-zSub_1AA:
+zLoadDACSound:
 		cp	0FEh
 		jr	nz, zLoc_1B5
 		ld	hl, 0C000h
@@ -324,9 +327,9 @@ zLoc_1B5:
 		ld	a, (hl)
 		inc	hl
 		inc	hl
-		ld	(zLoc_30+1), a
+		ld	(zDAC_Loop+1), a
 		ld	a, (hl)
-		ld	(zByte_14DC), a
+		ld	(zRAM_SoundBank), a
 		inc	hl
 		inc	hl
 		ld	e, (hl)
@@ -338,52 +341,52 @@ zLoc_1B5:
 		ld	h, (hl)
 		ld	l, a
 		xor	a
-		ld	(1FF8h), a
-		call	zSub_143
+		ld	(zRAM_LoadSample), a
+		call	zLoadBank
 		ret
-; End of function zSub_1AA
+; End of function zLoadDACSound
 
 
 ; =============== S U B R O U T I N E =======================================
 
 
-zSub_1DC:
+zProcessNewCmd:
 		push	af
 		xor	a
-		ld	(1FFFh), a
+		ld	(zRAM_NewOp), a
 		pop	af
 		cp	0FFh
-		jp	z, zLoc_5D
+		jp	z, zMuteSound
 		cp	0FEh
-		jp	z, zSub_391
+		jp	z, zStopMusic
 		cp	0FDh
-		jp	z, zSub_10DF
+		jp	z, zFadeOutMusic
 		cp	0F0h
-		jp	z, zLoc_137
+		jp	z, zUpdateYMLv
 		cp	41h
-		jp	nc, zLoc_2DC
+		jp	nc, zCheckVoice
 		push	hl
 		push	de
 		push	af
 		cp	21h
-		jr	nc, zLoc_211
+		jr	nc, .LoadBankB
 		ld	a, 1
-		ld	(zByte_14DD), a
-		call	zSub_16B
+		ld	(zRAM_MusicBank), a
+		call	zLoadBGMBank
 		pop	af
-		ld	de, BGM_Index
-		jp	zLoc_21E
+		ld	de, BGM_Index_A
+		jp	zLoadBGM
 ; ---------------------------------------------------------------------------
 
-zLoc_211:
+.LoadBankB:
 		xor	a
-		ld	(zByte_14DD), a
-		call	zSub_16B
+		ld	(zRAM_MusicBank), a
+		call	zLoadBGMBank
 		pop	af
-		ld	de, Unk_Index
+		ld	de, BGM_Index_B
 		sub	20h
 
-zLoc_21E:
+zLoadBGM:
 		dec	a
 		add	a, a
 		ld	h, 0
@@ -395,14 +398,14 @@ zLoc_21E:
 		ld	l, a
 		ld	a, (hl)
 		or	a
-		jp	nz, zLoc_2DC
-		ld	a, (1FFCh)
+		jp	nz, zCheckVoice
+		ld	a, (zRAM_FadeInParam)
 		and	0Fh
-		ld	(1FFDh), a
+		ld	(zRAM_MusicLv), a
 		xor	a
-		ld	(zByte_14E3), a
+		ld	(zRAM_FadeInTimer), a
 		ld	(zByte_14D0), a
-		call	zSub_391
+		call	zStopMusic
 		inc	hl
 		ld	e, (hl)
 		inc	hl
@@ -418,13 +421,13 @@ zLoc_21E:
 		inc	c
 		call	zSub_522
 		xor	a
-		ld	(zByte_14D3), a
-		ld	(zByte_14D9), a
+		ld	(zRAM_FadeOutFlag), a
+		ld	(zRAM_FadeOutCounter), a
 		ld	a, 63h
-		ld	(zByte_14D8), a
+		ld	(zRAM_FadeOutTimer), a
 		inc	hl
 		ld	b, 0Ah
-		ld	ix, zByte_1330
+		ld	ix, zYMData_Ch1
 
 zLoc_26A:
 		ld	e, (hl)
@@ -464,7 +467,7 @@ zLoc_2B0:
 		push	bc
 		ld	a, b
 		dec	a
-		ld	(zByte_14D5), a
+		ld	(zRAM_CallYM2), a
 		ld	bc, 0B4C0h
 		call	zSub_51C
 		inc	b
@@ -474,25 +477,25 @@ zLoc_2B0:
 		pop	bc
 		djnz	zLoc_2B0
 		ld	a, 0C0h
-		ld	(zByte_1390+1Eh), a
-		ld	(zByte_13B0+1Eh), a
+		ld	(zYMData_Ch4+1Eh), a
+		ld	(zYMData_Ch5+1Eh), a
 		ld	a, 0FEh
-		ld	(1FF8h), a
+		ld	(zRAM_LoadSample), a
 		call	zSub_503
 
 zLoc_2D7:
 		pop	de
 		pop	hl
-		jp	zSub_143
+		jp	zLoadBank
 ; ---------------------------------------------------------------------------
 
-zLoc_2DC:
+zCheckVoice:
 		cp	81h
-		jr	c, zLoc_2E3
-		jp	zLoc_37B
+		jr	c, zLoadSFX
+		jp	zLoadVoice
 ; ---------------------------------------------------------------------------
 
-zLoc_2E3:
+zLoadSFX:
 		push	hl
 		push	de
 		sub	41h
@@ -512,7 +515,7 @@ zLoc_2F3:
 		cp	1
 		jr	nz, zLoc_314
 		ld	b, 0Ah
-		ld	ix, zByte_1330
+		ld	ix, zYMData_Ch1
 
 zLoc_2FF:
 		ld	e, (hl)
@@ -521,10 +524,10 @@ zLoc_2FF:
 		inc	hl
 		ld	a, (de)
 		cp	0FFh
-		jr	z, zLoc_30B
+		jr	z, zDAC_LoopB
 		call	zSub_351
 
-zLoc_30B:
+zDAC_LoopB:
 		ld	de, 20h
 		add	ix, de
 		djnz	zLoc_2FF
@@ -532,7 +535,7 @@ zLoc_30B:
 ; ---------------------------------------------------------------------------
 
 zLoc_314:
-		ld	a, (1FFEh)
+		ld	a, (zRAM_Byte_1FFE)
 		ld	d, a
 		ld	a, (zByte_14DE)
 		sub	d
@@ -540,7 +543,7 @@ zLoc_314:
 		ld	a, d
 		ld	(zByte_14DE), a
 		ld	bc, 304h
-		ld	ix, zByte_1470
+		ld	ix, zYMData_SFX2Ch1
 
 zLoc_32A:
 		push	bc
@@ -567,7 +570,7 @@ zLoc_345:
 		inc	c
 		djnz	zLoc_32A
 		jp	zLoc_2D7
-; End of function zSub_1DC
+; End of function zProcessNewCmd
 
 
 ; =============== S U B R O U T I N E =======================================
@@ -593,9 +596,9 @@ zSub_351:
 ; End of function zSub_351
 
 ; ---------------------------------------------------------------------------
-; START OF FUNCTION CHUNK FOR zSub_1DC
+; START OF FUNCTION CHUNK FOR zProcessNewCmd
 
-zLoc_37B:
+zLoadVoice:
 		call	zSub_196
 		push	hl
 		push	de
@@ -610,62 +613,62 @@ zLoc_37B:
 		ld	h, (hl)
 		ld	l, a
 		jp	zLoc_2F3
-; END OF FUNCTION CHUNK FOR zSub_1DC
+; END OF FUNCTION CHUNK FOR zProcessNewCmd
 
 ; =============== S U B R O U T I N E =======================================
 
 
-zSub_391:
+zStopMusic:
 		push	hl
-		ld	iy, zByte_14D2
+		ld	iy, zRAM_CurYMCh
 		xor	a
-		ld	(zByte_14D5), a
-		ld	(zByte_14D6), a
+		ld	(zRAM_CallYM2), a
+		ld	(zRAM_SFXType2Flag), a
 		ld	(iy+0), a
-		ld	ix, zByte_1330
-		call	zSub_A14
+		ld	ix, zYMData_Ch1
+		call	zYM1_LoadInst
 		ld	bc, 2800h
 		call	zSub_522
 		inc	(iy+0)
 		xor	a
-		ld	ix, zByte_1350
-		call	zSub_A14
+		ld	ix, zYMData_Ch2
+		call	zYM1_LoadInst
 		ld	bc, 2801h
 		call	zSub_522
 		inc	(iy+0)
 		xor	a
-		ld	ix, zByte_1370
-		call	zSub_A14
+		ld	ix, zYMData_Ch3
+		call	zYM1_LoadInst
 		ld	bc, 2802h
 		call	zSub_522
 		ld	a, 1
-		ld	(zByte_14D5), a
+		ld	(zRAM_CallYM2), a
 		xor	a
 		ld	(iy+0), a
-		ld	a, (zByte_1470+3)
+		ld	a, (zYMData_SFX2Ch1+3)
 		or	a
 		jr	z, zLoc_3EC
 		xor	a
-		ld	ix, zByte_1390
-		call	zSub_AC1
+		ld	ix, zYMData_Ch4
+		call	zYM2_LoadInst
 		ld	bc, 2804h
 		call	zSub_522
 
 zLoc_3EC:
 		inc	(iy+0)
-		ld	a, (zByte_1490+3)
+		ld	a, (zYMData_SFX2Ch2+3)
 		or	a
 		jr	z, zLoc_403
 		xor	a
 
 zLoc_3F6:
-		ld	ix, zByte_13B0
-		call	zSub_AC1
+		ld	ix, zYMData_Ch5
+		call	zYM2_LoadInst
 		ld	bc, 2805h
 		call	zSub_522
 
 zLoc_403:
-		ld	hl, 7F11h
+		ld	hl, zPSG_Port
 		ld	a, 9Fh
 		ld	(hl), a
 		ld	a, 0BFh
@@ -674,7 +677,7 @@ zLoc_403:
 		ld	(hl), a
 		ld	a, 0FFh
 		ld	(hl), a
-		ld	hl,	zByte_1330+3
+		ld	hl,	zYMData_Ch1+3
 		ld	de, 20h
 		ld	b, 0Ah
 		ld	a, 1
@@ -686,26 +689,26 @@ zLoc_41C:
 		pop	hl
 		ld	de, 0
 		xor	a
-		ld	(zByte_14D3), a
-		ld	(zByte_14D9), a
+		ld	(zRAM_FadeOutFlag), a
+		ld	(zRAM_FadeOutCounter), a
 		ld	a, 63h
-		ld	(zByte_14D8), a
+		ld	(zRAM_FadeOutTimer), a
 		ld	a, 0FFh
 		ld	(zByte_14DE), a
 		ret
-; End of function zSub_391
+; End of function zStopMusic
 
 
 ; =============== S U B R O U T I N E =======================================
 
 
-zSub_436:
+zUpdateSound:
 		push	bc
 		push	de
 		push	hl
-		ld	hl, zByte_14E3
+		ld	hl, zRAM_FadeInTimer
 		inc	(hl)
-		ld	a, (1FFCh)
+		ld	a, (zRAM_FadeInParam)
 		rrca
 		rrca
 		and	3Ch
@@ -714,15 +717,15 @@ zSub_436:
 		jr	nz, zLoc_457
 		xor	a
 		ld	(hl), a
-		ld	hl, 1FFDh
+		ld	hl, zRAM_MusicLv
 		ld	a, (hl)
 		cp	0Fh
 		jr	z, zLoc_457
 		inc	(hl)
-		call	zSub_BB
+		call	zYM_UpdateInstLv
 
 zLoc_457:
-		call	zSub_16B
+		call	zLoadBGMBank
 		ld	hl, (zByte_14DA)
 		ld	a, h
 		or	l
@@ -731,36 +734,36 @@ zLoc_457:
 		ld	(zByte_14DA), hl
 		ld	a, h
 		or	l
-		call	z, zSub_10DF
+		call	z, zFadeOutMusic
 
 zLoc_46A:
-		ld	a, (zByte_14D3)
+		ld	a, (zRAM_FadeOutFlag)
 		or	a
 		jr	z, zLoc_490
-		ld	a, (zByte_14D8)
+		ld	a, (zRAM_FadeOutTimer)
 		or	a
 		jr	nz, zLoc_48C
-		ld	a, (zByte_14D7)
-		ld	(zByte_14D8), a
-		ld	a, (zByte_14D9)
+		ld	a, (zRAM_FadeOutLength)
+		ld	(zRAM_FadeOutTimer), a
+		ld	a, (zRAM_FadeOutCounter)
 		inc	a
-		ld	(zByte_14D9), a
+		ld	(zRAM_FadeOutCounter), a
 		cp	0Ch
 		jr	nz, zLoc_490
-		call	zSub_391
+		call	zStopMusic
 		jr	zLoc_4FC
 ; ---------------------------------------------------------------------------
 
 zLoc_48C:
 		dec	a
-		ld	(zByte_14D8), a
+		ld	(zRAM_FadeOutTimer), a
 
 zLoc_490:
 		call	zSub_503
-		ld	iy, zByte_14D2
+		ld	iy, zRAM_CurYMCh
 		xor	a
-		ld	(zByte_14D6), a
-		ld	(zByte_14D5), a
+		ld	(zRAM_SFXType2Flag), a
+		ld	(zRAM_CallYM2), a
 		ld	(iy+0), a
 		call	zLoc_585
 		inc	(iy+0)
@@ -768,7 +771,7 @@ zLoc_490:
 		inc	(iy+0)
 		call	zLoc_585
 		ld	a, 1
-		ld	(zByte_14D5), a
+		ld	(zRAM_CallYM2), a
 		xor	a
 		ld	(iy+0), a
 		call	zLoc_7AF
@@ -787,7 +790,7 @@ zLoc_490:
 		call	zSub_E6C
 		call	zSub_196
 		ld	a, 1
-		ld	(zByte_14D6), a
+		ld	(zRAM_SFXType2Flag), a
 		xor	a
 		ld	(iy+0), a
 		call	zLoc_7AF
@@ -797,12 +800,12 @@ zLoc_490:
 		call	zSub_B7A
 
 zLoc_4FC:
-		call	zSub_143
+		call	zLoadBank
 		pop	hl
 		pop	de
 		pop	bc
 		ret
-; End of function zSub_436
+; End of function zUpdateSound
 
 
 ; =============== S U B R O U T I N E =======================================
@@ -818,7 +821,7 @@ zSub_503:
 
 
 zSub_508:
-		ld	a, (zByte_14D6)
+		ld	a, (zRAM_SFXType2Flag)
 		or	a
 		jr	nz, zSub_522
 		exx
@@ -838,7 +841,7 @@ zSub_508:
 
 
 zSub_51C:
-		ld	a, (zByte_14D5)
+		ld	a, (zRAM_CallYM2)
 		or	a
 		jr	nz, zSub_532
 ; End of function zSub_51C
@@ -848,13 +851,13 @@ zSub_51C:
 
 
 zSub_522:
-		ld	a, (4000h)
+		ld	a, (zYM1_Reg)
 		and	80h
 		jr	nz, zSub_522
 		ld	a, b
-		ld	(4000h), a
+		ld	(zYM1_Reg), a
 		ld	a, c
-		ld	(4001h), a
+		ld	(zYM1_Data), a
 		ret
 ; End of function zSub_522
 
@@ -863,7 +866,7 @@ zSub_522:
 
 
 zSub_532:
-		ld	a, (zByte_14D6)
+		ld	a, (zRAM_SFXType2Flag)
 		or	a
 		jr	nz, zSub_544
 		exx
@@ -882,13 +885,13 @@ zSub_532:
 
 
 zSub_544:
-		ld	a, (4002h)
+		ld	a, (zYM2_Reg)
 		and	80h
 		jr	nz, zSub_544
 		ld	a, b
-		ld	(4002h), a
+		ld	(zYM2_Reg), a
 		ld	a, c
-		ld	(4003h), a
+		ld	(zYM2_Data), a
 		ret
 ; End of function zSub_544
 
@@ -898,10 +901,10 @@ zSub_544:
 zLoc_554:
 		and	0Fh
 		ld	h, a
-		ld	a, (zByte_14D1)
+		ld	a, (zRAM_CurPSGCh)
 		or	h
 		or	90h
-		ld	(7F11h), a
+		ld	(zPSG_Port), a
 		ret
 ; END OF FUNCTION CHUNK FOR zSub_C27
 
@@ -910,7 +913,7 @@ zLoc_554:
 
 zSub_561:
 		ld	b, a
-		ld	a, (zByte_14D6)
+		ld	a, (zRAM_SFXType2Flag)
 		or	a
 		jr	nz, zLoc_580
 		exx
@@ -922,16 +925,16 @@ zSub_561:
 		exx
 		or	a
 		ret	z
-		ld	a, (zByte_14D9)
+		ld	a, (zRAM_FadeOutCounter)
 		cp	3
 		ret	nc
-		ld	a, (1FFDh)
+		ld	a, (zRAM_MusicLv)
 		cp	0Fh
 		ret	nz
 
 zLoc_580:
 		ld	a, b
-		ld	(1FF8h), a
+		ld	(zRAM_LoadSample), a
 		ret
 ; End of function zSub_561
 
@@ -939,7 +942,7 @@ zLoc_580:
 
 zLoc_585:
 		ld	a, (iy+0)
-		ld	ix, zByte_1330
+		ld	ix, zYMData_Ch1
 		push	af
 		add	a, a
 		add	a, a
@@ -1002,13 +1005,13 @@ zLoc_5CD:
 		ld	a, l
 		or	a
 		jr	z, zLoc_5F5
-		ld	(1FFFh), a
+		ld	(zRAM_NewOp), a
 
 zLoc_5F5:
 		ld	a, 1
 		ld	(ix+3), a
 		xor	a
-		jp	zSub_A14
+		jp	zYM1_LoadInst
 ; ---------------------------------------------------------------------------
 
 zLoc_5FE:
@@ -1032,7 +1035,7 @@ zLoc_60E:
 		inc	de
 		ld	a, (de)
 		and	0Fh
-		call	zSub_A14
+		call	zYM1_LoadInst
 		inc	de
 		jp	zLoc_5CD
 ; ---------------------------------------------------------------------------
@@ -1165,7 +1168,7 @@ zLoc_6C8:
 		or	a
 		sbc	hl, bc
 		ld	a, h
-		ld	(zByte_14E0), a
+		ld	(zRAM_TempFreq), a
 		jr	nc, zLoc_6F0
 		ld	b, 0
 		ld	c, (ix+1Fh)
@@ -1185,7 +1188,7 @@ zLoc_6F8:
 		push	hl
 		or	a
 		sbc	hl, bc
-		ld	a, (zByte_14E0)
+		ld	a, (zRAM_TempFreq)
 		xor	h
 		bit	7, a
 		pop	hl
@@ -1194,7 +1197,7 @@ zLoc_6F8:
 		ld	a, h
 		and	7
 		ld	h, a
-		ld	(zByte_14E0), hl
+		ld	(zRAM_TempFreq), hl
 		ld	bc, 4D4h
 		or	a
 		sbc	hl, bc
@@ -1204,7 +1207,7 @@ zLoc_6F8:
 ; ---------------------------------------------------------------------------
 
 zLoc_71E:
-		ld	hl, (zByte_14E0)
+		ld	hl, (zRAM_TempFreq)
 		ld	bc, 26Ah
 		or	a
 		sbc	hl, bc
@@ -1292,16 +1295,16 @@ zLoc_79B:	ld	b, 0
 		ld	c, l
 		ld	(ix+0Eh), c
 		call	zSub_522
-		ld	a, (zByte_14D8)
+		ld	a, (zRAM_FadeOutTimer)
 		or	a
 		ret	nz
 		ld	a, (ix+4)
-		jp	zSub_A14
+		jp	zYM1_LoadInst
 ; ---------------------------------------------------------------------------
 
 zLoc_7AF:
 		ld	a, (iy+0)
-		ld	ix, zByte_1390
+		ld	ix, zYMData_Ch4
 		push	af
 		add	a, a
 		add	a, a
@@ -1311,7 +1314,7 @@ zLoc_7AF:
 		ld	d, 0
 		ld	e, a
 		add	ix, de
-		ld	a, (zByte_14D6)
+		ld	a, (zRAM_SFXType2Flag)
 		or	a
 		jr	z, zLoc_7CC
 		ld	de, 0E0h
@@ -1373,7 +1376,7 @@ zLoc_804:
 		ld	(ix+3), a
 		ld	a, 0FFh
 		ld	(zByte_14DE), a
-		ld	a, (zByte_14D6)
+		ld	a, (zRAM_SFXType2Flag)
 		or	a
 		jr	z, zLoc_852
 		ld	bc, 0FF20h
@@ -1387,12 +1390,12 @@ zLoc_804:
 		or	a
 		jr	nz, zLoc_852
 		ld	a, (ix+4)
-		jp	zSub_AC1
+		jp	zYM2_LoadInst
 ; ---------------------------------------------------------------------------
 
 zLoc_852:
 		xor	a
-		jp	zSub_AC1
+		jp	zYM2_LoadInst
 ; ---------------------------------------------------------------------------
 
 zLoc_856:
@@ -1416,7 +1419,7 @@ zLoc_866:
 		inc	de
 		ld	a, (de)
 		and	0Fh
-		call	zSub_AC1
+		call	zYM2_LoadInst
 		inc	de
 		jp	zLoc_804
 ; ---------------------------------------------------------------------------
@@ -1550,7 +1553,7 @@ zLoc_922:
 		or	a
 		sbc	hl, bc
 		ld	a, h
-		ld	(zByte_14E0), a
+		ld	(zRAM_TempFreq), a
 		jr	nc, zLoc_94A
 		ld	b, 0
 		ld	c, (ix+1Fh)
@@ -1570,7 +1573,7 @@ zLoc_952:
 		push	hl
 		or	a
 		sbc	hl, bc
-		ld	a, (zByte_14E0)
+		ld	a, (zRAM_TempFreq)
 		xor	h
 		bit	7, a
 		pop	hl
@@ -1579,7 +1582,7 @@ zLoc_952:
 		ld	a, h
 		and	7
 		ld	h, a
-		ld	(zByte_14E0), hl
+		ld	(zRAM_TempFreq), hl
 		ld	bc, 4D4h
 		or	a
 		sbc	hl, bc
@@ -1589,7 +1592,7 @@ zLoc_952:
 ; ---------------------------------------------------------------------------
 
 zLoc_978:
-		ld	hl, (zByte_14E0)
+		ld	hl, (zRAM_TempFreq)
 		ld	bc, 26Ah
 		or	a
 		sbc	hl, bc
@@ -1678,14 +1681,14 @@ zLoc_9F5:
 		ld	c, l
 		ld	(ix+0Eh), c
 		call	zSub_532
-		ld	a, (zByte_14D6)
+		ld	a, (zRAM_SFXType2Flag)
 		or	a
 		ret	nz
-		ld	a, (zByte_14D8)
+		ld	a, (zRAM_FadeOutTimer)
 		or	a
 		ret	nz
 		ld	a, (ix+4)
-		jp	zSub_AC1
+		jp	zYM2_LoadInst
 
 ; =============== S U B R O U T I N E =======================================
 
@@ -1699,13 +1702,13 @@ zSub_A0E:
 ; =============== S U B R O U T I N E =======================================
 
 
-zSub_A14:
+zYM1_LoadInst:
 		call	zSub_182
 		ld	(ix+4), a
-		ld	a, (zByte_14D9)
+		ld	a, (zRAM_FadeOutCounter)
 		add	a, 0Fh
 		ld	h, a
-		ld	a, (1FFDh)
+		ld	a, (zRAM_MusicLv)
 		add	a, (ix+4)
 		sub	h
 		jr	nc, zLoc_A2A
@@ -1754,7 +1757,7 @@ zLoc_A56:
 		add	a, 4
 		pop	bc
 		djnz	zLoc_A56
-		ld	(zByte_14E2), a
+		ld	(zRAM_TempReg), a
 		pop	af
 		push	hl
 		ld	d, 0
@@ -1767,7 +1770,7 @@ zLoc_A56:
 		ld	hl, zYM_AlgoSlot
 		add	hl, de
 		ld	d, (hl)
-		ld	a, (zByte_14E2)
+		ld	a, (zRAM_TempReg)
 		pop	hl
 		ld	b, 4
 
@@ -1819,8 +1822,8 @@ zLoc_AA2:
 		ld	c, (hl)
 		call	zSub_522
 		pop	de
-		jp	zSub_16B
-; End of function zSub_A14
+		jp	zLoadBGMBank
+; End of function zYM1_LoadInst
 
 
 ; =============== S U B R O U T I N E =======================================
@@ -1835,10 +1838,10 @@ zSub_ABB:
 ; =============== S U B R O U T I N E =======================================
 
 
-zSub_AC1:
+zYM2_LoadInst:
 		call	zSub_182
 		ld	(ix+4), a
-		ld	a, (zByte_14D6)
+		ld	a, (zRAM_SFXType2Flag)
 		or	a
 		jr	z, zLoc_AD2
 		ld	a, (ix+4)
@@ -1846,10 +1849,10 @@ zSub_AC1:
 ; ---------------------------------------------------------------------------
 
 zLoc_AD2:
-		ld	a, (zByte_14D9)
+		ld	a, (zRAM_FadeOutCounter)
 		add	a, 0Fh
 		ld	h, a
-		ld	a, (1FFDh)
+		ld	a, (zRAM_MusicLv)
 		add	a, (ix+4)
 		sub	h
 		jr	nc, zLoc_AE2
@@ -1898,7 +1901,7 @@ zLoc_B0E:
 		add	a, 4
 		pop	bc
 		djnz	zLoc_B0E
-		ld	(zByte_14E2), a
+		ld	(zRAM_TempReg), a
 		pop	af
 		push	hl
 		ld	d, 0
@@ -1911,7 +1914,7 @@ zLoc_B0E:
 		ld	hl, zYM_AlgoSlot
 		add	hl, de
 		ld	d, (hl)
-		ld	a, (zByte_14E2)
+		ld	a, (zRAM_TempReg)
 		pop	hl
 		ld	b, 4
 
@@ -1961,19 +1964,19 @@ zLoc_B5A:
 		ld	c, (hl)
 		call	zSub_532
 		pop	de
-		ld	a, (zByte_14D6)
+		ld	a, (zRAM_SFXType2Flag)
 		or	a
 		jp	nz, zSub_196
-		jp	zSub_16B
-; End of function zSub_AC1
+		jp	zLoadBGMBank
+; End of function zYM2_LoadInst
 
 
 ; =============== S U B R O U T I N E =======================================
 
 
 zSub_B7A:
-		ld	ix, zByte_13D0
-		ld	a, (zByte_14D6)
+		ld	ix, zYMData_Ch6
+		ld	a, (zRAM_SFXType2Flag)
 		or	a
 		jr	z, zLoc_B89
 		ld	de, 0E0h
@@ -2085,7 +2088,7 @@ zLoc_C11:
 
 zLoc_C1E:
 		dec	(ix+2)
-		ld	a, (zByte_14D8)
+		ld	a, (zRAM_FadeOutTimer)
 		or	a
 		ret	nz
 		ret
@@ -2097,7 +2100,7 @@ zLoc_C1E:
 
 zSub_C27:
 		ld	a, (iy+0)
-		ld	ix, zByte_13F0
+		ld	ix, zPSGData_Ch1
 		ld	h, 0
 		ld	l, a
 		add	hl, hl
@@ -2111,7 +2114,7 @@ zSub_C27:
 		rrca
 		rrca
 		and	60h
-		ld	(zByte_14D1), a
+		ld	(zRAM_CurPSGCh), a
 
 zLoc_C41:
 		ld	a, (ix+3)
@@ -2356,7 +2359,7 @@ zLoc_D9B:
 ; ---------------------------------------------------------------------------
 
 zLoc_DA7:
-		ld	a, (1FFDh)
+		ld	a, (zRAM_MusicLv)
 
 zLoc_DAA:
 		add	a, b
@@ -2397,7 +2400,7 @@ zLoc_DE0:
 		inc	(ix+12h)
 
 zLoc_DE3:
-		ld	a, (zByte_14D8)
+		ld	a, (zRAM_FadeOutTimer)
 		or	a
 		jr	nz, zLoc_DFA
 		ld	a, (iy+0)
@@ -2416,10 +2419,10 @@ zLoc_DFA:
 		ld	c, a
 		and	0Fh
 		ld	h, a
-		ld	a, (zByte_14D1)
+		ld	a, (zRAM_CurPSGCh)
 		or	h
 		or	80h
-		ld	(7F11h), a
+		ld	(zPSG_Port), a
 		ld	a, c
 		srl	b
 		rra
@@ -2428,14 +2431,14 @@ zLoc_DFA:
 		rra
 		rra
 		and	3Fh
-		ld	(7F11h), a
+		ld	(zPSG_Port), a
 		ld	a, 0Fh
 		sub	(ix+5)
 		ld	h, a
-		ld	a, (zByte_14D1)
+		ld	a, (zRAM_CurPSGCh)
 		or	h
 		or	90h
-		ld	(7F11h), a
+		ld	(zPSG_Port), a
 		ret
 ; End of function zSub_C27
 
@@ -2468,7 +2471,7 @@ zSub_E3C:
 		ld	a, (iy+0)
 		cp	2
 		jr	z, zLoc_E4F
-		ld	a, (zByte_14D3)
+		ld	a, (zRAM_FadeOutFlag)
 		or	a
 		jr	nz, zLoc_E52
 
@@ -2502,9 +2505,9 @@ zLoc_E52:
 
 zSub_E6C:
 		ld	a, (iy+0)
-		ld	ix, zByte_1450
+		ld	ix, zPSGData_NoiseCh
 		ld	a, 60h
-		ld	(zByte_14D1), a
+		ld	(zRAM_CurPSGCh), a
 
 zLoc_E78:
 		ld	a, (ix+3)
@@ -2589,7 +2592,7 @@ zLoc_EED:
 		pop	af
 		and	7
 		or	0E0h
-		ld	(7F11h), a
+		ld	(zPSG_Port), a
 		ld	a, (ix+8)
 		and	80h
 		jr	zLoc_F01
@@ -2642,7 +2645,7 @@ zLoc_F2F:
 
 zLoc_F3C:
 		ld	b, a
-		ld	a, (1FFDh)
+		ld	a, (zRAM_MusicLv)
 		add	a, b
 		sub	0Fh
 		jr	nc, zLoc_F46
@@ -2681,7 +2684,7 @@ zLoc_F76:
 		inc	(ix+12h)
 
 zLoc_F79:
-		ld	a, (zByte_14D8)
+		ld	a, (zRAM_FadeOutTimer)
 		or	a
 		jr	nz, zLoc_F89
 		ld	a, (ix+4)
@@ -2694,7 +2697,7 @@ zLoc_F89:
 		ld	a, 0Fh
 		sub	(ix+5)
 		or	0F0h
-		ld	(7F11h), a
+		ld	(zPSG_Port), a
 		ret
 ; End of function zSub_E6C
 
@@ -2998,15 +3001,15 @@ zLoc_10D4:
 ; =============== S U B R O U T I N E =======================================
 
 
-zSub_10DF:
+zFadeOutMusic:
 		ld	a, 12h
-		ld	(zByte_14D7), a
+		ld	(zRAM_FadeOutLength), a
 		ld	a, 1
-		ld	(zByte_14D3), a
-		ld	a, (zByte_14D7)
-		ld	(zByte_14D8), a
+		ld	(zRAM_FadeOutFlag), a
+		ld	a, (zRAM_FadeOutLength)
+		ld	(zRAM_FadeOutTimer), a
 		ret
-; End of function zSub_10DF
+; End of function zFadeOutMusic
 
 ; ---------------------------------------------------------------------------
 ; FM Frequency Values
@@ -3101,67 +3104,67 @@ zPSGEnv_00:	db 0Fh, 0Bh, 7, 3, 80h
 ; Channel Initialisation Data
 ; ---------------------------------------------------------------------------
 
-zByte_1330:
+zYMData_Ch1:
 	db 0, 0, 0, 1, 0Eh, 0, 1, 18h, 0, 0, 0
 	dw zModEnv_00
 	db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
-zByte_1350:
+zYMData_Ch2:
 	db 0, 0, 0, 1, 0Eh, 0, 1, 18h, 0, 0, 0
 	dw zModEnv_00
 	db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
-zByte_1370:
+zYMData_Ch3:
 	db 0, 0, 0, 1, 0Eh, 0, 1, 18h, 0, 0, 0
 	dw zModEnv_00
 	db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
-zByte_1390:
+zYMData_Ch4:
 	db 0, 0, 0, 1, 0Eh, 0, 1, 18h, 0, 0, 0
 	dw zModEnv_00
 	db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
-zByte_13B0:
+zYMData_Ch5:
 	db 0, 0, 0, 1, 0Eh, 0, 1, 18h, 0, 0, 0
 	dw zModEnv_00
 	db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
-zByte_13D0:
+zYMData_Ch6:
 	db 0, 0, 0, 1, 0Eh, 0, 0, 18h, 0, 0, 0
 	dw zModEnv_00
 	db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
-zByte_13F0:
+zPSGData_Ch1:
 	db 0, 0, 0, 1, 0Eh, 0, 1, 18h, 0, 0, 0
 	dw zModEnv_00
 	db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
-zByte_1410:
+zPSGData_Ch2:
 	db 0, 0, 0, 1, 0Eh, 0, 1, 18h, 0, 0, 0
 	dw zModEnv_00
 	db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
-zByte_1430:
+zPSGData_Ch3:
 	db 0, 0, 0, 1, 0Eh, 0, 1, 18h, 0, 0, 0
 	dw zModEnv_00
 	db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
-zByte_1450:
+zPSGData_NoiseCh:
 	db 0, 0, 0, 1, 0Eh, 0, 1, 18h, 0, 0, 0
 	dw zModEnv_00
 	db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
-zByte_1470:
+zYMData_SFX2Ch1:
 	db 0, 0, 0, 1, 0Eh, 0, 1, 18h, 0, 0, 0
 	dw zModEnv_00
 	db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
-zByte_1490:
+zYMData_SFX2Ch2:
 	db 0, 0, 0, 1, 0Eh, 0, 1, 18h, 0, 0, 0
 	dw zModEnv_00
 	db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
-zByte_14B0:
+zYMData_SFX2Ch3:
 	db 0, 0, 0, 1, 0Eh, 0, 0, 18h, 0, 0, 0
 	dw zModEnv_00
 	db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
@@ -3170,69 +3173,67 @@ zByte_14B0:
 ; Init RAM values
 ; ---------------------------------------------------------------------------
 
-zByte_14D0:	db 0
-zByte_14D1:	db 0
-zByte_14D2:	db 0
-zByte_14D3:	db 0
-		db 0
-zByte_14D5:	db 0
-zByte_14D6:	db 0
-zByte_14D7:	db 1
-zByte_14D8:	db 63h
-zByte_14D9:	db 0
-zByte_14DA:	db 0
-		db 0
-zByte_14DC:	db 0
-zByte_14DD:	db 0
-zByte_14DE:	db 0FFh
-		db 0
-zByte_14E0:	db 0
-		db 0
-zByte_14E2:	db 0
-zByte_14E3:	db 0
+zByte_14D0:		db 0
+zRAM_CurPSGCh:		db 0
+zRAM_CurYMCh:		db 0
+zRAM_FadeOutFlag:	db 0
+			db 0
+zRAM_CallYM2:		db 0
+zRAM_SFXType2Flag:	db 0
+zRAM_FadeOutLength:	db 1
+zRAM_FadeOutTimer:	db 63h
+zRAM_FadeOutCounter:	db 0
+zByte_14DA:		dw 0
+zRAM_SoundBank:		db 0
+zRAM_MusicBank:		db 0
+zByte_14DE:		db 0FFh
+			db 0
+zRAM_TempFreq:		dw 0
+zRAM_TempReg:		db 0
+zRAM_FadeInTimer:	db 0
 
 ; -------------------------------------------------------------- 
 ; PCM Pointers
 ; -------------------------------------------------------------- 
 
 zPCM_Index:
-	DACPtr	1, 7, Kick
-	DACPtr	1, 7, Snare
-	DACPtr	1, 7, Tom
-	DACPtr	8, 7, Tom
-	DACPtr	0Fh, 7, Tom
-	DACPtr	3, 7, DrR_Laugh
-	DACPtr	4, 7, DrR_Laugh
-	DACPtr	5, 7, DrR_Laugh
-	DACPtr	6, 7, DrR_Laugh
-	DACPtr	7, 7, DrR_Laugh
-	DACPtr	1, 0, DrR_Scream
-	DACPtr	3, 0, DrR_Grr
-	DACPtr	3, 1, Yippee
-	DACPtr	5, 1, Yippee
-	DACPtr	7, 1, Yippee
-	DACPtr	9, 1, Yippee
-	DACPtr	1, 1, Yeehaw
-	DACPtr	3, 1, Yeehaw
-	DACPtr	1, 1, Yohoho
-	DACPtr	0Fh, 2, Eggmobile
-	DACPtr	0Fh, 2, EggmobileLeave
-	DACPtr	3, 3, Explosion
-	DACPtr	9, 3, Explosion
-	DACPtr	0Fh, 3, Explosion
-	DACPtr	5, 1, Yeehaw
-	DACPtr	0Fh, 3, Vanish
-	DACPtr	4, 4, Machine
-	DACPtr	3, 1, Yohoho
-	DACPtr	5, 1, Yohoho
-	DACPtr	0Fh, 5, EndingCheer
-	DACPtr	1, 7, DrR_Laugh
-	DACPtr	2, 7, DrR_Laugh
-	DACPtr	1, 6, Thunder
-	DACPtr	5, 6, Thunder
-	DACPtr	0Ah, 6, Thunder
-	DACPtr	0Fh, 6, Thunder
-	DACPtr	7, 1, Yeehaw
+	DACPtr	1, 0, Kick
+	DACPtr	1, 0, Snare
+	DACPtr	1, 0, Tom
+	DACPtr	8, 0, Tom
+	DACPtr	0Fh, 0, Tom
+	DACPtr	3, 0, DrR_Laugh
+	DACPtr	4, 0, DrR_Laugh
+	DACPtr	5, 0, DrR_Laugh
+	DACPtr	6, 0, DrR_Laugh
+	DACPtr	7, 0, DrR_Laugh
+	DACPtr	1, 7, DrR_Scream
+	DACPtr	3, 7, DrR_Grr
+	DACPtr	3, 6, Yippee
+	DACPtr	5, 6, Yippee
+	DACPtr	7, 6, Yippee
+	DACPtr	9, 6, Yippee
+	DACPtr	1, 6, Yeehaw
+	DACPtr	3, 6, Yeehaw
+	DACPtr	1, 6, Yohoho
+	DACPtr	0Fh, 5, Eggmobile
+	DACPtr	0Fh, 5, EggmobileLeave
+	DACPtr	3, 4, Explosion
+	DACPtr	9, 4, Explosion
+	DACPtr	0Fh, 4, Explosion
+	DACPtr	5, 6, Yeehaw
+	DACPtr	0Fh, 4, Vanish
+	DACPtr	4, 3, Machine
+	DACPtr	3, 6, Yohoho
+	DACPtr	5, 6, Yohoho
+	DACPtr	0Fh, 2, EndingCheer
+	DACPtr	1, 0, DrR_Laugh
+	DACPtr	2, 0, DrR_Laugh
+	DACPtr	1, 1, Thunder
+	DACPtr	5, 1, Thunder
+	DACPtr	0Ah, 1, Thunder
+	DACPtr	0Fh, 1, Thunder
+	DACPtr	7, 6, Yeehaw
 
 ; ---------------------------------------------------------------------------
 ; End of Sound Driver Data

@@ -14,7 +14,7 @@ incDAC macro NAME,PATH
 
 DACPtr macro RATE, BANK, SAMPLE, END_SHIFT
 	dw	RATE
-	dw	BANK+6
+	dw	0Dh-BANK
 	    if narg<4
 		dw	(\SAMPLE\_End)-SAMPLE
 	    else
