@@ -1,7 +1,11 @@
 @echo off
 
-del "_out\sound.z80"
-del "_out\log.txt"
+if not exist "_out\" (
+    mkdir "_out\"
+)   else (
+    del "_out\sound.z80"
+    del "_out\log.txt"
+)
 
 set VASMZ80="_tools/VASM/vasmz80_psi-x.exe" -altlocal -altnum -spaces -maxerrors=0 -Fbin -start=0 -quiet
 
