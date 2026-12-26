@@ -10,9 +10,9 @@ zEntry:
 		di
 		ld	sp, zRAM_StackStart
 		xor	a
-		ld	(zRAM_Byte_1FFE), a
+		ld	(zRAM_SFXPriority), a
 		dec	a
-		ld	(zByte_14DE), a
+		ld	(zRAM_CurPriority), a
 		ld	a, 0Fh
 		ld	(zRAM_MusicLv), a
 		ld	a, 0FFh
@@ -411,7 +411,7 @@ zLoadBGM:
 		inc	hl
 		ld	d, (hl)
 		inc	hl
-		ld	(zByte_14DA), de
+		ld	(zWord_14DA), de
 		ld	bc, 2B80h
 		call	zSub_522
 		ld	b, 26h
@@ -535,13 +535,13 @@ zDAC_LoopB:
 ; ---------------------------------------------------------------------------
 
 zLoc_314:
-		ld	a, (zRAM_Byte_1FFE)
+		ld	a, (zRAM_SFXPriority)
 		ld	d, a
-		ld	a, (zByte_14DE)
+		ld	a, (zRAM_CurPriority)
 		sub	d
 		jp	c, zLoc_2D7
 		ld	a, d
-		ld	(zByte_14DE), a
+		ld	(zRAM_CurPriority), a
 		ld	bc, 304h
 		ld	ix, zYMData_SFX2Ch1
 
@@ -694,7 +694,7 @@ zLoc_41C:
 		ld	a, 63h
 		ld	(zRAM_FadeOutTimer), a
 		ld	a, 0FFh
-		ld	(zByte_14DE), a
+		ld	(zRAM_CurPriority), a
 		ret
 ; End of function zStopMusic
 
@@ -726,12 +726,12 @@ zUpdateSound:
 
 zLoc_457:
 		call	zLoadBGMBank
-		ld	hl, (zByte_14DA)
+		ld	hl, (zWord_14DA)
 		ld	a, h
 		or	l
 		jr	z, zLoc_46A
 		dec	hl
-		ld	(zByte_14DA), hl
+		ld	(zWord_14DA), hl
 		ld	a, h
 		or	l
 		call	z, zFadeOutMusic
@@ -1375,7 +1375,7 @@ zLoc_804:
 		ld	a, 1
 		ld	(ix+3), a
 		ld	a, 0FFh
-		ld	(zByte_14DE), a
+		ld	(zRAM_CurPriority), a
 		ld	a, (zRAM_SFXType2Flag)
 		or	a
 		jr	z, zLoc_852
@@ -2021,7 +2021,7 @@ zLoc_BAE:
 		ld	a, 1
 		ld	(ix+3), a
 		ld	a, 0FFh
-		ld	(zByte_14DE), a
+		ld	(zRAM_CurPriority), a
 		ret
 ; ---------------------------------------------------------------------------
 
@@ -2145,7 +2145,7 @@ zLoc_C53:
 		ld	a, 1
 		ld	(ix+3), a
 		ld	a, 0FFh
-		ld	(zByte_14DE), a
+		ld	(zRAM_CurPriority), a
 		ld	a, 0Fh
 		jp	zLoc_554
 ; ---------------------------------------------------------------------------
@@ -2538,7 +2538,7 @@ zLoc_E8A:
 		ld	a, 1
 		ld	(ix+3), a
 		ld	a, 0FFh
-		ld	(zByte_14DE), a
+		ld	(zRAM_CurPriority), a
 		ld	a, 0Fh
 		jp	zLoc_554
 ; ---------------------------------------------------------------------------
@@ -3183,10 +3183,10 @@ zRAM_SFXType2Flag:	db 0
 zRAM_FadeOutLength:	db 1
 zRAM_FadeOutTimer:	db 63h
 zRAM_FadeOutCounter:	db 0
-zByte_14DA:		dw 0
+zWord_14DA:		dw 0
 zRAM_SoundBank:		db 0
 zRAM_MusicBank:		db 0
-zByte_14DE:		db 0FFh
+zRAM_CurPriority:		db 0FFh
 			db 0
 zRAM_TempFreq:		dw 0
 zRAM_TempReg:		db 0
